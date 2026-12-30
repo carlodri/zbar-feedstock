@@ -20,7 +20,7 @@ index 6e4b56a..474b876 100644
    add_project_arguments('-D_WIN32_WINNT=0x0500', language: ['c', 'cpp'])
  endif
 diff --git a/zbar/meson.build b/zbar/meson.build
-index 539a617..ff0bcc2 100644
+index 539a617..8039d76 100644
 --- a/zbar/meson.build
 +++ b/zbar/meson.build
 @@ -210,6 +210,11 @@ if host_machine.system() == 'linux'
@@ -30,7 +30,7 @@ index 539a617..ff0bcc2 100644
 +# MSVC exports nothing by default, unlike MinGW
 +zbar_shared_kwargs = {}
 +if cc.get_argument_syntax() == 'msvc'
-+  zbar_shared_kwargs = {'vs_module_defs': files('zbar.def')}
++  zbar_shared_kwargs = {'vs_module_defs': files('zbar.def')[0]}
 +endif
  if get_option('library_type') == 'both'
    libzbar = both_libraries(
