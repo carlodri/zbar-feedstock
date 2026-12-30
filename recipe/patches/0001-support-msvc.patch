@@ -1,0 +1,220 @@
+Support building with MSVC
+
+- do not pass a GCC-only warning flag to cl.exe
+- include unistd.h only where it exists
+- export the public API through a module definition file
+
+diff --git a/meson.build b/meson.build
+index 6e4b56a..474b876 100644
+--- a/meson.build
++++ b/meson.build
+@@ -30,7 +30,9 @@ if static_executables
+ endif
+ inc = include_directories('.', 'include')
+ # Match the Autotools warning flags used by AM_CFLAGS and AM_CXXFLAGS.
+-add_project_arguments('-Wno-parentheses', language: ['c', 'cpp'])
++if cc.get_argument_syntax() != 'msvc'
++  add_project_arguments('-Wno-parentheses', language: ['c', 'cpp'])
++endif
+ if is_windows
+   add_project_arguments('-D_WIN32_WINNT=0x0500', language: ['c', 'cpp'])
+ endif
+diff --git a/zbar/meson.build b/zbar/meson.build
+index 539a617..ff0bcc2 100644
+--- a/zbar/meson.build
++++ b/zbar/meson.build
+@@ -210,6 +210,11 @@ if host_machine.system() == 'linux'
+   zbar_link_args += '-Wl,--version-script=' + zbar_map
+   zbar_link_depends += files('zbar.map')
+ endif
++# MSVC exports nothing by default, unlike MinGW
++zbar_shared_kwargs = {}
++if cc.get_argument_syntax() == 'msvc'
++  zbar_shared_kwargs = {'vs_module_defs': files('zbar.def')}
++endif
+ if get_option('library_type') == 'both'
+   libzbar = both_libraries(
+     'zbar', src,
+@@ -221,6 +226,7 @@ if get_option('library_type') == 'both'
+     version: '0.3.0',
+     soversion: '0',
+     install: true,
++    kwargs: zbar_shared_kwargs,
+   )
+   alias_target('zbar-libraries',
+                libzbar.get_shared_lib(), libzbar.get_static_lib())
+@@ -246,6 +252,7 @@ else
+       version: '0.3.0',
+       soversion: '0',
+       install: true,
++      kwargs: zbar_shared_kwargs,
+     )
+   endif
+   alias_target('zbar-libraries', libzbar)
+diff --git a/zbar/processor.h b/zbar/processor.h
+index a8289e0..be45ee5 100644
+--- a/zbar/processor.h
++++ b/zbar/processor.h
+@@ -27,9 +27,11 @@
+ #ifdef HAVE_INTTYPES_H
+ #include <inttypes.h>
+ #endif
++#ifdef HAVE_UNISTD_H
++#include <unistd.h>
++#endif
+ #include <stdlib.h>
+ #include <string.h>
+-#include <unistd.h>
+ 
+ #include <zbar.h>
+ #include "error.h"
+diff --git a/zbar/zbar.def b/zbar/zbar.def
+new file mode 100644
+index 0000000..5f4e441
+--- /dev/null
++++ b/zbar/zbar.def
+@@ -0,0 +1,144 @@
++; Public API, same symbols as zbar.map. Keep in sync with include/zbar.h
++EXPORTS
++    _zbar_error_spew
++    _zbar_error_string
++    _zbar_get_error_code
++    zbar_decode_width
++    zbar_decoder_create
++    zbar_decoder_destroy
++    zbar_decoder_get_color
++    zbar_decoder_get_config
++    zbar_decoder_get_configs
++    zbar_decoder_get_data
++    zbar_decoder_get_data_length
++    zbar_decoder_get_direction
++    zbar_decoder_get_modifiers
++    zbar_decoder_get_type
++    zbar_decoder_get_userdata
++    zbar_decoder_new_scan
++    zbar_decoder_reset
++    zbar_decoder_set_config
++    zbar_decoder_set_handler
++    zbar_decoder_set_userdata
++    zbar_get_addon_name
++    zbar_get_config_name
++    zbar_get_modifier_name
++    zbar_get_orientation_name
++    zbar_get_symbol_name
++    zbar_image_convert
++    zbar_image_convert_resize
++    zbar_image_copy
++    zbar_image_create
++    zbar_image_destroy
++    zbar_image_first_symbol
++    zbar_image_free_data
++    zbar_image_get_crop
++    zbar_image_get_data
++    zbar_image_get_data_length
++    zbar_image_get_format
++    zbar_image_get_height
++    zbar_image_get_sequence
++    zbar_image_get_size
++    zbar_image_get_symbols
++    zbar_image_get_userdata
++    zbar_image_get_width
++    zbar_image_ref
++    zbar_image_scanner_create
++    zbar_image_scanner_destroy
++    zbar_image_scanner_enable_cache
++    zbar_image_scanner_get_config
++    zbar_image_scanner_get_results
++    zbar_image_scanner_recycle_image
++    zbar_image_scanner_request_dbus
++    zbar_image_scanner_set_config
++    zbar_image_scanner_set_data_handler
++    zbar_image_set_crop
++    zbar_image_set_data
++    zbar_image_set_format
++    zbar_image_set_sequence
++    zbar_image_set_size
++    zbar_image_set_symbols
++    zbar_image_set_userdata
++    zbar_image_write
++    zbar_increase_verbosity
++    zbar_negotiate_format
++    zbar_parse_config
++    zbar_process_image
++    zbar_process_one
++    zbar_processor_create
++    zbar_processor_destroy
++    zbar_processor_force_format
++    zbar_processor_get_control
++    zbar_processor_get_results
++    zbar_processor_get_userdata
++    zbar_processor_init
++    zbar_processor_is_visible
++    zbar_processor_request_dbus
++    zbar_processor_request_interface
++    zbar_processor_request_iomode
++    zbar_processor_request_size
++    zbar_processor_set_active
++    zbar_processor_set_config
++    zbar_processor_set_control
++    zbar_processor_set_data_handler
++    zbar_processor_set_userdata
++    zbar_processor_set_visible
++    zbar_processor_user_wait
++    zbar_scan_image
++    zbar_scan_y
++    zbar_scanner_create
++    zbar_scanner_destroy
++    zbar_scanner_flush
++    zbar_scanner_get_color
++    zbar_scanner_get_edge
++    zbar_scanner_get_state
++    zbar_scanner_get_width
++    zbar_scanner_new_scan
++    zbar_scanner_reset
++    zbar_set_verbosity
++    zbar_symbol_first_component
++    zbar_symbol_get_components
++    zbar_symbol_get_configs
++    zbar_symbol_get_count
++    zbar_symbol_get_data
++    zbar_symbol_get_data_length
++    zbar_symbol_get_loc_size
++    zbar_symbol_get_loc_x
++    zbar_symbol_get_loc_y
++    zbar_symbol_get_modifiers
++    zbar_symbol_get_orientation
++    zbar_symbol_get_quality
++    zbar_symbol_get_type
++    zbar_symbol_next
++    zbar_symbol_ref
++    zbar_symbol_set_first_symbol
++    zbar_symbol_set_first_unfiltered
++    zbar_symbol_set_get_size
++    zbar_symbol_set_ref
++    zbar_symbol_xml
++    zbar_version
++    zbar_video_create
++    zbar_video_destroy
++    zbar_video_enable
++    zbar_video_get_control
++    zbar_video_get_controls
++    zbar_video_get_fd
++    zbar_video_get_format
++    zbar_video_get_height
++    zbar_video_get_resolutions
++    zbar_video_get_width
++    zbar_video_init
++    zbar_video_next_image
++    zbar_video_open
++    zbar_video_request_interface
++    zbar_video_request_iomode
++    zbar_video_request_size
++    zbar_video_set_control
++    zbar_window_attach
++    zbar_window_create
++    zbar_window_destroy
++    zbar_window_draw
++    zbar_window_get_overlay
++    zbar_window_redraw
++    zbar_window_resize
++    zbar_window_set_overlay

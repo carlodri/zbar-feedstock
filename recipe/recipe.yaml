@@ -10,10 +10,11 @@ package:
 source:
   url: https://github.com/mchehab/zbar/archive/${{ version }}.tar.gz
   sha256: 3bad3fe7b8764c6e2131cba91d40e22567a1365352914b62b55247b49124ed33
+  patches:
+    - patches/0001-support-msvc.patch
 
 build:
-  number: 1
-  skip: win
+  number: 2
 
 requirements:
   build:
@@ -23,16 +24,19 @@ requirements:
     - meson
     - ninja
     - pkgconf
-    - gettext
+    - if: unix
+      then: gettext
     - if: osx
       then: libiconv
   host:
-    - python
+    - if: unix
+      then: python
     - libjpeg-turbo
-    - if: osx
+    - if: osx or win
       then: libiconv
   run:
-    - python
+    - if: unix
+      then: python
     - libjpeg-turbo
 
 tests:
@@ -45,6 +49,19 @@ tests:
         then: bash -c "test -f $PREFIX/lib/libzbar.dylib"
       - if: unix
         then: bash -c "test -d $PREFIX/include/zbar && test -f $PREFIX/include/zbar/ImageScanner.h"
+  - if: win
+    then:
+      package_contents:
+        files:
+          - Library/bin/zbar-0.dll
+          - Library/lib/zbar.lib
+          - Library/lib/pkgconfig/zbar.pc
+          - Library/include/zbar.h
+          - Library/include/zbar/ImageScanner.h
+  - script: run_test.py
+    requirements:
+      run:
+        - python
 
 about:
   license: LGPL-2.1-only
